@@ -486,7 +486,7 @@ $("#s-filtro").addEventListener("click", e => {
 });
 
 /* ---------- Fotos de productos ---------- */
-let FOTOS_REPO = new Map(), filtroFotos = "sin", fotoPara = null;
+let FOTOS_REPO = new Map(), filtroFotos = "sin", fotoPara = null, fotosVer = 40;
 fetch("../data/catalogo.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : []).then(c => {
   FOTOS_REPO = new Map(c.filter(p => p.f && !/^https?:/.test(p.f)).map(p => [p.s, "../img/productos/" + p.f]));
   if (!$("#tab-productos").hidden) pintarFotos();
@@ -504,8 +504,12 @@ function pintarFotos() {
   const activos = CATALOGO.filter(p => p.activo);
   $("#p-n-sin").textContent = activos.filter(p => !fotoActual(p)).length;
   const lista = activos.filter(p => (!q || p.k.includes(q)) &&
-    (filtroFotos === "todos" || (filtroFotos === "sin" ? !fotoActual(p) : !!fotoActual(p)))).slice(0, 60);
-  $("#p-lista").innerHTML = lista.length ? lista.map(p => {
+    (filtroFotos === "todos" || (filtroFotos === "sin" ? !fotoActual(p) : !!fotoActual(p))));
+  const total = lista.length, visibles = lista.slice(0, fotosVer);
+  const pie = total > visibles.length
+    ? `<div class="fotos-mas"><small>Mostrando ${visibles.length} de ${total}</small><button type="button" id="p-ver-mas">Ver más productos</button></div>`
+    : total > 40 ? `<div class="fotos-mas"><small>Mostrando los ${total}</small></div>` : "";
+  $("#p-lista").innerHTML = visibles.length ? visibles.map(p => {
     const f = fotoActual(p);
     return `<article class="foto-item">
       <div class="foto-marco">${f ? `<img src="${esc(f)}" alt="" loading="lazy">` : `<span>Sin foto</span>`}</div>
@@ -513,12 +517,15 @@ function pintarFotos() {
         <div class="acciones"><button type="button" class="${f ? "" : "prim"}" data-foto="${p.id}">${f ? "Cambiar foto" : "Subir foto"}</button>
         ${p.foto_url ? `<button type="button" class="peligro" data-quitar-foto="${p.id}">Quitar</button>` : ""}</div></div>
     </article>`;
-  }).join("") : `<p class="vacio">${q ? "No encontré productos con ese nombre." : filtroFotos === "sin" ? "¡Todos los productos tienen foto!" : "No hay productos para mostrar."}</p>`;
+  }).join("") + pie : `<p class="vacio">${q ? "No encontré productos con ese nombre." : filtroFotos === "sin" ? "¡Todos los productos tienen foto!" : "No hay productos para mostrar."}</p>`;
 }
-$("#p-buscar").addEventListener("input", pintarFotos);
+$("#p-buscar").addEventListener("input", () => { fotosVer = 40; pintarFotos(); });
+$("#p-lista").addEventListener("click", e => {
+  if (e.target.closest("#p-ver-mas")) { fotosVer += 40; pintarFotos(); }
+});
 $("#p-filtro").addEventListener("click", e => {
   const b = e.target.closest("[data-f]"); if (!b) return;
-  filtroFotos = b.dataset.f; b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); pintarFotos();
+  fotosVer = 40; filtroFotos = b.dataset.f; b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); pintarFotos();
 });
 $("#p-lista").addEventListener("click", async e => {
   const sub = e.target.closest("[data-foto]"), quitar = e.target.closest("[data-quitar-foto]");
